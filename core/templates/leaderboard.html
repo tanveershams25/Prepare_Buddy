@@ -1,0 +1,11 @@
+<h2>🏆 Leaderboard</h2>
+<table border="1">
+  <tr><th>Username</th><th>Score</th><th>Response</th></tr>
+  {% for p in participants %}
+    <tr>
+      <td>{{ p.user.username }}</td>
+      <td>{{ p.score }}</td>
+      <td>{{ p.response|truncatewords:15 }}</td>
+    </tr>
+  {% endfor %}
+</table>

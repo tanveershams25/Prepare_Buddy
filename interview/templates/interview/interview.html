@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Interview Panel</title>
+    <style>
+        video { width: 320px; height: 240px; border: 2px solid black; }
+    </style>
+
+    <!-- MediaPipe scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+</head>
+<body>
+    <h2>AI Interview Panel</h2>
+
+    <video id="camera" autoplay muted playsinline></video>
+    <p><strong>Posture:</strong> <span id="posture-status">Detecting...</span></p>
+
+    <p><strong>Question:</strong> <span id="question">Loading...</span></p>
+    <textarea id="answer" rows="5" cols="60" placeholder="Speak or type your answer..."></textarea><br><br>
+
+    <button id="start-record">🎤 Start Speaking</button>
+    <button id="submit-answer">Submit Answer</button>
+    <p><strong>Speech Status:</strong> <span id="status">Idle</span></p>
+    <p><strong>Feedback:</strong> <span id="feedback">Waiting...</span></p>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const video = document.getElementById('camera');
+        const postureStatus = document.getElementById('posture-status');
+        const questionLabel = document.getElementById('question');
+        const answerBox = document.getElementById('answer');
+        const statusText = document.getElementById('status');
+        const feedbackText = document.getElementById('feedback');
+        const startBtn = document.getElementById('start-record');
+        const submitBtn = document.getElementById('submit-answer');
+
+        // Camera + MediaPipe Pose
+        const pose = new Pose.Pose({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}` });
+        pose.setOptions({
+          modelComplexity: 1, smoothLandmarks: true,
+          minDetectionConfidence: 0.5, minTrackingConfidence: 0.5
+        });
+        pose.onResults(results => {
+          if (!results.poseLandmarks) { postureStatus.innerText = "No person detected"; return; }
+          const left = results.poseLandmarks[11], right = results.poseLandmarks[12];
+          const diff = Math.abs(left.y - right.y);
+          postureStatus.innerText = diff < 0.05 ? "✅ Posture: Good" : "⚠️ Posture: Sit upright";
+        });
+
+        const cam = new Camera(video, { onFrame: async () => await pose.send({ image: video }), width: 320, height: 240 });
+        cam.start().catch(err => postureStatus.innerText = "Camera error: " + err.message);
+
+        // Speech recognition
+        let recognition;
+        if ('webkitSpeechRecognition' in window) {
+          recognition = new webkitSpeechRecognition();
+          recognition.continuous = false; recognition.interimResults = false; recognition.lang = 'en-US';
+          recognition.onstart = () => statusText.innerText = "Recording...";
+          recognition.onresult = e => {
+            answerBox.value = e.results[0][0].transcript;
+            statusText.innerText = "Stopped. Ready to submit.";
+          };
+          recognition.onerror = e => statusText.innerText = "Error: " + e.error;
+          recognition.onend = () => statusText.innerText = "Stopped.";
+          startBtn.addEventListener('click', () => recognition.start());
+        } else {
+          statusText.innerText = "Speech recognition not supported.";
+          startBtn.disabled = true;
+        }
+
+        // Load question
+        function loadQuestion() {
+          fetch('/interview/ask_question/')
+            .then(r => r.json())
+            .then(d => questionLabel.innerText = d.question || "Interview Finished.");
+        }
+        loadQuestion();
+
+        // CSRF helper
+        function getCSRF() {
+          return document.cookie.split(';').find(c => c.trim().startsWith('csrftoken='))
+            ?.split('=')[1] || '';
+        }
+
+        // Submit answer
+        submitBtn.addEventListener('click', () => {
+          const ans = answerBox.value.trim();
+          if (!ans) return alert("Please type or speak your answer.");
+          fetch('/interview/submit_answer/', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'X-CSRFToken': getCSRF()
+            },
+            body: new URLSearchParams({ answer: ans })
+          })
+          .then(r => r.json())
+          .then(d => {
+            feedbackText.innerText = d.feedback || "No feedback.";
+            answerBox.value = '';
+            loadQuestion();
+          });
+        });
+      });
+    </script>
+</body>
+</html>

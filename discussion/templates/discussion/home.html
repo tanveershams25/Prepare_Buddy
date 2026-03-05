@@ -1,0 +1,10 @@
+<h2>Available Discussion Topics</h2>
+{% if sessions %}
+  <ul>
+    {% for session in sessions %}
+      <li><a href="{% url 'start_discussion' session.id %}">{{ session.topic }}</a></li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>No discussion topics available.</p>
+{% endif %}

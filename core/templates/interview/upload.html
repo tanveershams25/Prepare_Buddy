@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Upload Resume</title>
+</head>
+<body>
+  <h2>Upload Your Resume for Interview Questions</h2>
+  <form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="file" name="resume" required>
+    <button type="submit">Upload</button>
+  </form>
+</body>
+</html>

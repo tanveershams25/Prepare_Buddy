@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <h2>Discussion Leaderboard</h2>
+  <ul>
+    {% for participant in participants %}
+      <li>{{ participant.user.username }} - Score: {{ participant.score }}</li>
+    {% empty %}
+      <li>No participants yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

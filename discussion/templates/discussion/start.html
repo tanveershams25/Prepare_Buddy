@@ -1,0 +1,63 @@
+<!-- start.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Start Discussion</title>
+</head>
+<body>
+    <h2>Discussion Topic: {{ session.topic }}</h2>
+    
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Submit Your Response</button>
+    </form>
+
+    <hr>
+    <h3>Responses So Far:</h3>
+    <ul>
+        {% for response in session.responses.all %}
+            <li><strong>{{ response.user.username }}:</strong> {{ response.response_text }}<br>
+                <em>Score:</em> {{ response.score }}<br>
+                <em>Feedback:</em> {{ response.feedback }}</li>
+        {% empty %}
+            <li>No responses yet.</li>
+        {% endfor %}
+    </ul>
+
+    <a href="{% url 'leaderboard' %}">View Leaderboard</a>
+    <button id="start-record">🎙 Start Speaking</button>
+<p><strong>Transcript:</strong> <span id="transcript"></span></p>
+
+<script>
+  const startBtn = document.getElementById('start-record');
+  const transcriptSpan = document.getElementById('transcript');
+
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    startBtn.onclick = () => {
+      recognition.start();
+    };
+
+    recognition.onresult = (event) => {
+      const speechResult = event.results[0][0].transcript;
+      transcriptSpan.innerText = speechResult;
+      console.log("Speech received: " + speechResult);
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech recognition error:', event.error);
+    };
+  } else {
+    alert("Speech Recognition not supported in this browser.");
+  }
+</script>
+</body>
+</html>

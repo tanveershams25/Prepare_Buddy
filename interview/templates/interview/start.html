@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Interview</title>
+  <style>
+    video { border: 2px solid #555; }
+    #posture { margin:10px; font-size:14px; color:#444; }
+  </style>
+</head>
+<body>
+  <h2>Interview</h2>
+  <p id="qtext"></p>
+  <button id="startBtn">Answer via Voice</button>
+  <p id="answer"></p>
+
+  <video id="cam" width="320" height="240" autoplay muted></video>
+  <div id="posture">Posture/Eye data will appear here</div>
+  <button id="nextBtn" disabled>Next Question</button>
+
+  <div id="finalFeedback" style="white-space: pre-line; margin:20px;"></div>
+
+  <!-- Inject questions safely -->
+  <script>
+    const questions = JSON.parse('{{ questions|safe|escapejs }}');
+    let i = 0, answers = [];
+
+    const qText = document.getElementById('qtext'),
+          answerP = document.getElementById('answer'),
+          nextBtn = document.getElementById('nextBtn'),
+          fbDiv = document.getElementById('finalFeedback'),
+          cam = document.getElementById('cam'),
+          postureDiv = document.getElementById('posture');
+
+    qText.innerText = "Q1: " + questions[0];
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => cam.srcObject = stream);
+
+    cam.addEventListener('play', () => {
+      postureDiv.innerText = "(Webcam active)";
+    });
+
+    const sr = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    sr.lang = 'en-US';
+
+    sr.onresult = e => {
+      const t = e.results[0][0].transcript;
+      answerP.innerText = t;
+      answers.push(t);
+      nextBtn.disabled = false;
+    };
+
+    sr.onerror = e => alert("Speech Recognition Error: " + e.error);
+
+    document.getElementById('startBtn').onclick = () => {
+      sr.start();
+      document.getElementById('startBtn').disabled = true;
+    };
+
+    nextBtn.onclick = () => {
+      i++;
+      answerP.innerText = "";
+      document.getElementById('startBtn').disabled = false;
+      nextBtn.disabled = true;
+
+      if (i < questions.length) {
+        qText.innerText = `Q${i+1}: ${questions[i]}`;
+      } else {
+        fetch("{% url 'submit_interview_answers' %}", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ answers })
+        })
+        .then(r => r.json())
+        .then(data => {
+          fbDiv.innerText = data.feedback || data.error;
+          cam.srcObject.getTracks().forEach(t => t.stop());
+        });
+      }
+    };
+  </script>
+</body>
+</html>
